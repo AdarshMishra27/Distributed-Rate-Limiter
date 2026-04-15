@@ -1,0 +1,46 @@
+==========================================================
+DESIGN DOCUMENT: DISTRIBUTED RATE LIMITER
+Author: Adarsh Mishra
+Target Stack: Java 25, Spring Boot 4.0.5 (WebFlux), Redis
+==========================================================
+
+1. ARCHITECTURAL OVERVIEW
+-------------------------
+A high-performance, distributed rate limiting system designed to
+protect microservices. It uses a centralized Redis state to
+enforce quotas across a cluster, ensuring consistency that
+local in-memory limiters cannot provide.
+
+2. CORE ALGORITHM: WEIGHTED MOVING AVERAGE
+------------------------------------------
+Algorithm: Virtual Sliding Window
+Logic:
+- Tracks current 1-minute bucket and previous 1-minute bucket.
+- Estimated Count = Current + (Previous * Weight)
+- Weight = (60 - seconds_elapsed_in_current_minute) / 60
+Advantage: 90% memory efficiency compared to Sliding Logs (ZSet).
+
+3. TECHNICAL SPECIFICATIONS
+---------------------------
+- Atomicity: Achieved via Lua Scripting inside Redis.
+- Concurrency: Non-blocking I/O using Spring WebFlux & Lettuce.
+- Resilience: 50ms Timeout with "Fail-Open" strategy.
+- Identification: Header-based (X-User-Id / X-Forwarded-For).
+
+4. INFRASTRUCTURE
+-----------------
+- Redis Instance: Hosted in Docker (Port 6379).
+- Application: Netty-based Spring Boot server.
+
+5. LOGGING STRATEGY (SLF4J)
+---------------------------
+- DEBUG: Normal request flow tracking.
+- WARN: Rate limit threshold breaches.
+- ERROR: Redis connection or infrastructure failures.
+
+6. API INTERFACE
+----------------
+- Interceptor: WebFilter
+- Status: 429 Too Many Requests
+- Header: Retry-After (Wait time in seconds)
+==========================================================
